@@ -9,6 +9,8 @@ import { useAccounts, useCategories, useCreateTransfer, useDeleteTx, useSaveTx, 
 import { computeLedger } from '../lib/ledger'
 import { fmtBRL, fmtPoints, parseNum, today } from '../lib/format'
 import type { Tx, TxType } from '../lib/types'
+import { suggestTxs, type Suggestion } from '../lib/suggest'
+import { Sparkles } from 'lucide-react'
 
 type Mode = 'entrada' | 'saida' | 'transferencia'
 
@@ -42,6 +44,8 @@ export default function TxForm() {
   const [cost, setCost] = useState('')
   const [error, setError] = useState('')
   const [confirmDel, setConfirmDel] = useState(false)
+  const [asBonus, setAsBonus] = useState(false)
+  const [applied, setApplied] = useState('')
 
   useEffect(() => {
     if (!editing) return
@@ -54,6 +58,7 @@ export default function TxForm() {
   useEffect(() => { if (!toAccount && active[1]) setToAccount(active[1].id) }, [active, toAccount])
 
   const isTransferEdit = !!editing?.transfer_group_id
+  const entryType: TxType = editing?.type === 'bonus' || (!editing && asBonus) ? 'bonus' : 'entrada'
   const pts = Math.round(parseNum(points))
   const costNum = parseNum(cost)
 
@@ -69,7 +74,7 @@ export default function TxForm() {
   const preview = useMemo(() => {
     if (!account || pts <= 0) return null
     if (mode === 'entrada') {
-      const r = ledgerFor(account, hypo(account, editing?.type === 'bonus' ? 'bonus' : 'entrada', pts, costNum)).at(-1)!
+      const r = ledgerFor(account, hypo(account, entryType, pts, costNum)).at(-1)!
       return { lines: [['Milheiro da operação', fmtBRL(r.milheiroOp)], ['Novo saldo', `${fmtPoints(r.pointsAfter)} pts`], ['Novo milheiro acumulado', fmtBRL(r.milheiroAfter)]] }
     }
     if (mode === 'saida') {
@@ -90,7 +95,18 @@ export default function TxForm() {
       lines: [['Custo herdado da origem', fmtBRL(out.costOut)], ['Custo total no destino', fmtBRL(costIn)], ['Novo saldo no destino', `${fmtPoints(dest2.pointsAfter)} pts`], ['Novo milheiro no destino', fmtBRL(dest2.milheiroAfter)]],
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, account, toAccount, date, pts, pointsIn, bonus, costNum, txs, editing])
+  }, [mode, account, toAccount, date, pts, pointsIn, bonus, costNum, entryType, txs, editing])
+
+  // Sugestões a partir de registros parecidos (só em registros novos).
+  const suggestions = editing || description === applied ? [] : suggestTxs(description, txs, active.map((a) => a.id))
+  const accName = (accId: string) => accounts.find((a) => a.id === accId)?.name ?? ''
+  const asInput = (n: number) => (n ? String(n).replace('.', ',') : '')
+  const applySuggestion = (s: Suggestion) => {
+    setMode(s.mode); setAccount(s.account); if (s.toAccount) setToAccount(s.toAccount)
+    setDescription(s.description); setApplied(s.description); setCategory(s.category)
+    setPoints(String(s.points)); setPointsIn(asInput(s.pointsIn)); setBonus(asInput(s.bonus)); setCost(asInput(s.cost))
+    setAsBonus(s.type === 'bonus'); setError('')
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault(); setError('')
@@ -105,7 +121,7 @@ export default function TxForm() {
           p_cost_in: +(out.costOut + costNum).toFixed(2), p_bonus: Math.round(parseNum(bonus)),
         })
       } else {
-        const type: TxType = mode === 'saida' ? 'saida' : editing?.type === 'bonus' ? 'bonus' : 'entrada'
+        const type: TxType = mode === 'saida' ? 'saida' : entryType
         await save.mutateAsync({
           ...(editing ? { id: editing.id } : {}), account_id: account, category_id: category || null, type, date, description,
           points: pts, cost: mode === 'saida' ? 0 : +costNum.toFixed(2),
@@ -137,7 +153,7 @@ export default function TxForm() {
         {!editing && (
           <div role="tablist" className="grid grid-cols-3 gap-1 rounded-2xl bg-line/50 p-1">
             {modes.map(([m, l]) => (
-              <button type="button" role="tab" aria-selected={mode === m} key={m} onClick={() => setMode(m)}
+              <button type="button" role="tab" aria-selected={mode === m} key={m} onClick={() => { setMode(m); setAsBonus(false) }}
                 className={`relative rounded-xl py-2.5 text-sm font-semibold transition-colors ${mode === m ? 'text-fg' : 'text-muted'}`}>
                 {mode === m && <motion.span layoutId="mode-pill" className="absolute inset-0 rounded-xl bg-surface shadow-sm" transition={{ type: 'spring', stiffness: 500, damping: 36 }} />}
                 <span className="relative">{l}</span>
@@ -156,7 +172,28 @@ export default function TxForm() {
               : <div><label className="label" htmlFor="date">Data</label><DateField id="date" required value={date} onChange={setDate} /></div>}
           </div>
           {mode === 'transferencia' && <div><label className="label" htmlFor="date">Data</label><DateField id="date" required value={date} onChange={setDate} /></div>}
-          <div><label className="label" htmlFor="desc">Descrição</label><input id="desc" className="input" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Ex.: Clube Smiles, passagem para Bonito" /></div>
+          <div>
+            <label className="label" htmlFor="desc">Descrição</label>
+            <input id="desc" className="input" autoComplete="off" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Ex.: Clube Smiles, passagem para Bonito" />
+            {suggestions.length > 0 && (
+              <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="card mt-2 overflow-hidden">
+                <p className="flex items-center gap-1.5 px-3.5 pt-2.5 text-xs font-medium text-muted"><Sparkles className="h-3.5 w-3.5 text-accent" />Registros parecidos</p>
+                <ul className="divide-y divide-line/60">
+                  {suggestions.map((s) => (
+                    <li key={s.key}>
+                      <button type="button" onClick={() => applySuggestion(s)} className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left hover:bg-line/30 active:bg-line/50">
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-medium">{s.description}</span>
+                          <span className="block truncate text-xs text-muted">{s.mode === 'transferencia' ? `${accName(s.account)} → ${accName(s.toAccount)}` : `${accName(s.account)} · ${s.mode === 'saida' ? 'Saída' : 'Entrada'}`}</span>
+                        </span>
+                        <span className="num shrink-0 text-right text-xs text-muted"><span className="block font-semibold text-fg">{fmtPoints(s.points)} pts</span>{s.cost > 0 ? fmtBRL(s.cost) : ''}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </motion.div>
+            )}
+          </div>
           <div><label className="label" htmlFor="cat">Categoria</label>
             <Select id="cat" value={category} onChange={setCategory} options={[{ value: '', label: 'Sem categoria' }, ...categories.map((c) => ({ value: c.id, label: c.name, color: c.color }))]} /></div>
           <div className="grid gap-3 sm:grid-cols-2">

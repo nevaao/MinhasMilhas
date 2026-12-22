@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { matchesDestination as m } from './promoMatch'
+import { matchesDestination as m, matchPointsPromo } from './promoMatch'
 
 const ssa = { iata: 'SSA', city: 'Salvador' }
 describe('matchesDestination', () => {
@@ -22,5 +22,20 @@ describe('matchesDestination', () => {
     expect(m('Voos para Porto, em Portugal', { iata: 'OPO', city: 'Porto' })).toBe(true)
     expect(m('Voos para Rio Branco', { iata: 'GIG', city: 'Rio de Janeiro' })).toBe(false)
     expect(m('Que lugar bonito para viajar', { iata: 'BYO', city: 'Bonito' })).toBe(false)
+  })
+})
+
+describe('matchPointsPromo', () => {
+  const accounts = ['LATAM Pass', 'Livelo', 'Smiles']
+  it('acha bônus de transferência entre contas, na ordem do título', () => {
+    expect(matchPointsPromo('Livelo dá até 30% de bônus na transferência para LATAM Pass', accounts)).toEqual(['Livelo', 'LATAM Pass'])
+  })
+  it('acha compra de pontos e acúmulo por real', () => {
+    expect(matchPointsPromo('Smiles: compra de milhas com 80% de desconto', accounts)).toEqual(['Smiles'])
+    expect(matchPointsPromo('Ganhe 10 pontos Livelo por real na Amazon', accounts)).toEqual(['Livelo'])
+  })
+  it('ignora passagens e programas sem conta', () => {
+    expect(matchPointsPromo('Voos Smiles para Salvador a partir de 5 mil milhas', accounts)).toEqual([])
+    expect(matchPointsPromo('Bônus de 100% na transferência para Azul Fidelidade', accounts)).toEqual([])
   })
 })

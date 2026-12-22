@@ -100,3 +100,10 @@ export const useToggleNotify = () =>
   useInvalidating(async (f: { id: string; notify: boolean }) => must(await supabase.from('favorite_destinations').update({ notify: f.notify }).eq('id', f.id)), ['favorites'])
 export const useDeleteFavorite = () =>
   useInvalidating(async (id: string) => must(await supabase.from('favorite_destinations').delete().eq('id', id)), ['favorites'])
+
+/** Preferência de avisos de promoções de pontos (coluna criada pela migração 0004). */
+export const useNotifyPoints = () =>
+  useQuery({ queryKey: ['notify-points'], retry: false, queryFn: async () => must(await supabase.from('profiles').select('id,notify_points').single()) as { id: string; notify_points: boolean } })
+export const useSetNotifyPoints = () =>
+  useInvalidating(async (p: { id: string; notify_points: boolean }) =>
+    must(await supabase.from('profiles').update({ notify_points: p.notify_points }).eq('id', p.id)), ['notify-points'])
