@@ -17,11 +17,11 @@ npm test
 
 ## Viagens e avisos de promoção
 
-A aba **Viagens** abre a busca com milhas já preenchida na Smiles, na LATAM Pass e na Azul Fidelidade, guarda destinos favoritos e avisa por notificação quando um blog de promoções cita um favorito. Os endereços de busca ficam em `src/lib/tripLinks.ts` (se algum site mudar o formato, ajuste só a função dele).
+A aba **Viagens** abre a busca com milhas já preenchida na Smiles, na LATAM Pass e na Azul Fidelidade, guarda destinos favoritos e avisa por notificação quando um blog de promoções cita um favorito ou anuncia promoção de pontos para uma das suas contas (bônus de transferência, compra ou acúmulo de pontos). Os endereços de busca ficam em `src/lib/tripLinks.ts` (se algum site mudar o formato, ajuste só a função dele).
 
 Configuração no Supabase (uma vez):
 
-1. **Tabelas**: no *SQL Editor*, execute `supabase/migrations/0003_trips.sql`.
+1. **Tabelas**: no *SQL Editor*, execute `supabase/migrations/0003_trips.sql` e depois `supabase/migrations/0004_points_promos.sql`.
 2. **Função**: em *Edge Functions → Deploy a new function → Via Editor*, crie `promo-watch`, cole o conteúdo de `supabase/functions/promo-watch/index.ts` e faça o deploy. Em *Details*, desligue **Verify JWT**.
 3. **Agendamento**: em *Integrations → Cron → Create job*, escolha o tipo *Supabase Edge Function*, selecione `promo-watch` e use o horário `0 */2 * * *` (a cada 2 horas).
 4. **No celular**: instale o app (no iPhone, *Adicionar à Tela de Início*), abra **Ajustes** e, em *Avisos de promoção*, toque em *Ativar avisos neste aparelho*. Depois, em **Viagens**, favorite os destinos e deixe o sino ligado.

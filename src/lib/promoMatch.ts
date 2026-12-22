@@ -34,3 +34,26 @@ export function matchesDestination(title: string, dest: { iata: string; city: st
   }
   return false
 }
+
+// ---- promoções de pontos (bônus de transferência, compra de pontos, acúmulo) ----
+const POINTS_PROMO = /bonus|bonifica|transfer(encia|ir|indo|a|e)\b|em dobro|por (real|dolar)|compr\w+ (de )?(pontos|milhas)|(pontos|milhas) com (ate )?\d+ ?%|clube (smiles|livelo|latam|azul|esfera)|acumul/
+
+function programNames(account: string): string[] {
+  const n = norm(account).trim()
+  if (n.includes('latam')) return ['latam pass', 'latam']
+  if (n.includes('azul')) return ['azul fidelidade', 'tudoazul', 'tudo azul', 'azul']
+  if (n.includes('livelo')) return ['livelo']
+  if (n.includes('smiles')) return ['smiles']
+  return n.length >= 3 ? [n] : []
+}
+
+/** Contas do usuário citadas num título que fala de ganhar ou transferir pontos. */
+export function matchPointsPromo(title: string, accounts: string[]): string[] {
+  const t = norm(title)
+  if (!POINTS_PROMO.test(t)) return []
+  return accounts
+    .map((name) => ({ name, at: Math.min(...programNames(name).map((p) => t.search(new RegExp(`\\b${esc(p)}\\b`))).filter((i) => i >= 0)) }))
+    .filter((x) => Number.isFinite(x.at))
+    .sort((a, b) => a.at - b.at)
+    .map((x) => x.name)
+}

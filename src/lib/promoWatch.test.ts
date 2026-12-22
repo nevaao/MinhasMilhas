@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { matchesDestination as fn, parseRss } from '../../supabase/functions/promo-watch/index'
-import { matchesDestination as app } from './promoMatch'
+import { matchesDestination as fn, matchPointsPromo as fnPoints, parseRss } from '../../supabase/functions/promo-watch/index'
+import { matchesDestination as app, matchPointsPromo as appPoints } from './promoMatch'
 
 const RSS = `<?xml version="1.0"?><rss><channel><title>Blog</title>
 <item><title><![CDATA[Voos para Salvador a partir de R$ 399 &#8211; ida e volta]]></title><link>https://exemplo.com/salvador</link><guid isPermaLink="false">https://exemplo.com/?p=1</guid><pubDate>Mon, 16 Nov 2026 10:00:00 +0000</pubDate></item>
@@ -20,5 +20,10 @@ describe('promo-watch', () => {
     const titles = ['Voos para Salvador', 'Promoção de Natal', 'Voos para Natal/RN', 'Voos para Porto Alegre', 'GRU → LIS', 'Voos para o Rio']
     const dests = [{ iata: 'SSA', city: 'Salvador' }, { iata: 'NAT', city: 'Natal' }, { iata: 'OPO', city: 'Porto' }, { iata: 'LIS', city: 'Lisboa' }, { iata: 'GIG', city: 'Rio de Janeiro' }]
     for (const t of titles) for (const d of dests) expect(fn(t, d)).toBe(app(t, d))
+  })
+  it('usa o mesmo casamento de promoções de pontos', () => {
+    const accounts = ['Livelo', 'LATAM Pass', 'Azul Fidelidade']
+    for (const t of ['Livelo: bônus na transferência para LATAM Pass', 'Voos Azul para Recife', 'Clube Livelo com pontos em dobro', 'TudoAzul: compra de pontos'])
+      expect(fnPoints(t, accounts)).toEqual(appPoints(t, accounts))
   })
 })

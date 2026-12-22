@@ -2,7 +2,7 @@
 // Função "promo-watch" do Minhas Milhas (Supabase Edge Function, arquivo único).
 //
 // - GET ?vapid  → devolve a chave pública de notificação (gera o par na primeira chamada).
-// - GET/POST (qualquer outro) → lê os feeds de promoções, casa com os destinos favoritos e envia
+// - GET/POST (qualquer outro) → lê os feeds de promoções, casa com os destinos favoritos e com as contas (promoções de pontos) e envia
 //   notificações. Agende esta chamada a cada 2 horas. Desative "Verify JWT" nesta função.
 
 const FEEDS = [
@@ -47,6 +47,29 @@ export function matchesDestination(title: string, dest: { iata: string; city: st
     } else if (new RegExp(`\\b${base}\\b${tail}`).test(t)) return true
   }
   return false
+}
+
+// ---- promoções de pontos (bônus de transferência, compra de pontos, acúmulo) ----
+const POINTS_PROMO = /bonus|bonifica|transfer(encia|ir|indo|a|e)\b|em dobro|por (real|dolar)|compr\w+ (de )?(pontos|milhas)|(pontos|milhas) com (ate )?\d+ ?%|clube (smiles|livelo|latam|azul|esfera)|acumul/
+
+function programNames(account: string): string[] {
+  const n = norm(account).trim()
+  if (n.includes('latam')) return ['latam pass', 'latam']
+  if (n.includes('azul')) return ['azul fidelidade', 'tudoazul', 'tudo azul', 'azul']
+  if (n.includes('livelo')) return ['livelo']
+  if (n.includes('smiles')) return ['smiles']
+  return n.length >= 3 ? [n] : []
+}
+
+/** Contas do usuário citadas num título que fala de ganhar ou transferir pontos. */
+export function matchPointsPromo(title: string, accounts: string[]): string[] {
+  const t = norm(title)
+  if (!POINTS_PROMO.test(t)) return []
+  return accounts
+    .map((name) => ({ name, at: Math.min(...programNames(name).map((p) => t.search(new RegExp(`\\b${esc(p)}\\b`))).filter((i) => i >= 0)) }))
+    .filter((x) => Number.isFinite(x.at))
+    .sort((a, b) => a.at - b.at)
+    .map((x) => x.name)
 }
 
 // ---- RSS ----
@@ -122,29 +145,34 @@ async function handler(req) {
     }
   }
 
-  // 2) Cruza promoções recentes com favoritos que pedem aviso.
+  // 2) Cruza promoções recentes com favoritos e contas.
   const since = new Date(Date.now() - 3 * 86_400_000).toISOString()
   const { data: promos } = await db.from('promo_items').select('*').gte('published_at', since).order('published_at', { ascending: false })
   const { data: favs } = await db.from('favorite_destinations').select('user_id,iata,city').eq('notify', true)
   const { data: subs } = await db.from('push_subscriptions').select('*')
   const { data: done } = await db.from('promo_notifications').select('user_id,guid')
   const sentSet = new Set((done ?? []).map((d) => `${d.user_id}|${d.guid}`))
+  // Para os avisos de pontos (precisa da migração 0004).
+  const { data: accounts, error: accErr } = await db.from('accounts').select('user_id,name').eq('archived', false)
+  const { data: profiles, error: profErr } = await db.from('profiles').select('id,notify_points')
+  if (accErr || profErr) console.error('avisos de pontos indisponíveis', accErr ?? profErr)
+  const noPoints = new Set((profiles ?? []).filter((p) => p.notify_points === false).map((p) => p.id))
 
   webpush.setVapidDetails('mailto:avisos@minhasmilhas.app', vapid.publicKey, vapid.privateKey)
   let sent = 0
-  const byUser = new Map()
-  for (const f of favs ?? []) byUser.set(f.user_id, [...(byUser.get(f.user_id) ?? []), f])
-
-  for (const [userId, userFavs] of byUser) {
-    const userSubs = (subs ?? []).filter((s) => s.user_id === userId)
-    if (!userSubs.length) continue
+  for (const userId of new Set((subs ?? []).map((s) => s.user_id))) {
+    const userSubs = subs.filter((s) => s.user_id === userId)
+    const userFavs = (favs ?? []).filter((f) => f.user_id === userId)
+    const names = profErr || noPoints.has(userId) ? [] : (accounts ?? []).filter((a) => a.user_id === userId).map((a) => a.name)
     let count = 0
     for (const p of promos ?? []) {
       if (count >= MAX_PUSH_PER_USER) break
       if (sentSet.has(`${userId}|${p.guid}`)) continue
       const hit = userFavs.find((f) => matchesDestination(p.title, f))
-      if (!hit) continue
-      const payload = JSON.stringify({ title: `Promoção para ${hit.city}`, body: p.title, url: p.link })
+      const programs = hit ? [] : matchPointsPromo(p.title, names)
+      if (!hit && !programs.length) continue
+      const title = hit ? `Promoção para ${hit.city}` : `Promoção de pontos: ${programs.join(' e ')}`
+      const payload = JSON.stringify({ title, body: p.title, url: p.link })
       for (const s of userSubs) {
         try {
           await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload)
