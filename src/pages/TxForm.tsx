@@ -163,15 +163,6 @@ export default function TxForm() {
         )}
         {isTransferEdit && <p className="card p-3 text-sm text-muted">Este registro faz parte de uma transferência. Para corrigir, exclua e crie novamente (a exclusão remove os dois lados).</p>}
         <fieldset disabled={isTransferEdit} className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div><label className="label" htmlFor="acc">{mode === 'transferencia' ? 'Origem' : 'Conta'}</label>
-              <Select id="acc" value={account} onChange={setAccount} options={active.map((a) => ({ value: a.id, label: a.name, color: a.color }))} /></div>
-            {mode === 'transferencia'
-              ? <div><label className="label" htmlFor="to">Destino</label>
-                  <Select id="to" value={toAccount} onChange={setToAccount} options={active.map((a) => ({ value: a.id, label: a.name, color: a.color }))} /></div>
-              : <div><label className="label" htmlFor="date">Data</label><DateField id="date" required value={date} onChange={setDate} /></div>}
-          </div>
-          {mode === 'transferencia' && <div><label className="label" htmlFor="date">Data</label><DateField id="date" required value={date} onChange={setDate} /></div>}
           <div>
             <label className="label" htmlFor="desc">Descrição</label>
             <input id="desc" className="input" autoComplete="off" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Ex.: Clube Smiles, passagem para Bonito" />
@@ -196,6 +187,13 @@ export default function TxForm() {
           </div>
           <div><label className="label" htmlFor="cat">Categoria</label>
             <Select id="cat" value={category} onChange={setCategory} options={[{ value: '', label: 'Sem categoria' }, ...categories.map((c) => ({ value: c.id, label: c.name, color: c.color }))]} /></div>
+          <div><label className="label" htmlFor="date">Data</label><DateField id="date" required value={date} onChange={setDate} /></div>
+          <div className={mode === 'transferencia' ? 'grid gap-3 sm:grid-cols-2' : ''}>
+            <div><label className="label" htmlFor="acc">{mode === 'transferencia' ? 'Origem' : 'Conta'}</label>
+              <Select id="acc" value={account} onChange={setAccount} options={active.map((a) => ({ value: a.id, label: a.name, color: a.color }))} /></div>
+            {mode === 'transferencia' && <div><label className="label" htmlFor="to">Destino</label>
+              <Select id="to" value={toAccount} onChange={setToAccount} options={active.map((a) => ({ value: a.id, label: a.name, color: a.color }))} /></div>}
+          </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div><label className="label" htmlFor="pts">{mode === 'saida' ? 'Pontos utilizados' : mode === 'transferencia' ? 'Pontos enviados' : 'Pontos'}</label>
               <input id="pts" inputMode="numeric" className="input" required value={points} onChange={(e) => setPoints(e.target.value)} /></div>
