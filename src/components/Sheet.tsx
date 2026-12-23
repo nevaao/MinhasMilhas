@@ -1,10 +1,12 @@
 import { useEffect, type ReactNode } from 'react'
 import { motion, useDragControls } from 'framer-motion'
 import { X } from 'lucide-react'
+import { useClosing } from './Overlay'
 
 /** Folha inferior no celular (arrasta para fechar), painel centralizado no computador. */
 export default function Sheet({ title, onClose, children, footer }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
   const controls = useDragControls()
+  const closing = useClosing()
   const desktop = typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === 'Escape' && !e.defaultPrevented && onClose()
@@ -13,14 +15,13 @@ export default function Sheet({ title, onClose, children, footer }: { title: str
   }, [onClose])
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center" role="dialog" aria-modal="true" aria-label={title}>
-      <motion.div className="absolute inset-0 bg-black/45 backdrop-blur-[2px]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
+    <div className={`fixed inset-0 z-50 flex items-end justify-center md:items-center ${closing ? 'pointer-events-none' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
+      <motion.div className="absolute inset-0 bg-black/45 backdrop-blur-[2px]" initial={{ opacity: 0 }} animate={{ opacity: closing ? 0 : 1 }} onClick={onClose} />
       <motion.div
         className="relative flex max-h-[92dvh] w-full flex-col rounded-t-[28px] bg-bg shadow-2xl md:max-w-lg md:rounded-[28px]"
         initial={desktop ? { opacity: 0, y: 24, scale: 0.97 } : { y: '100%' }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={desktop ? { opacity: 0, y: 24, scale: 0.97 } : { y: '100%' }}
-        transition={{ type: 'spring', damping: 32, stiffness: 340 }}
+        animate={closing ? (desktop ? { opacity: 0, y: 24, scale: 0.97 } : { y: '100%' }) : { opacity: 1, y: 0, scale: 1 }}
+        transition={closing ? { duration: 0.2, ease: 'easeIn' } : { type: 'spring', damping: 32, stiffness: 340 }}
         drag="y" dragControls={controls} dragListener={false} dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: 0.6 }}
         onDragEnd={(_, info) => { if (info.offset.y > 120 || info.velocity.y > 600) onClose() }}
       >
