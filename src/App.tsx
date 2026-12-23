@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Route, Routes, Navigate, useLocation } from 'react-router-dom'
-import { AnimatePresence, motion } from 'framer-motion'
+import { motion } from 'framer-motion'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuth } from './auth/AuthProvider'
 import Login from './auth/Login'
 import Layout from './components/Layout'
+import Overlay from './components/Overlay'
 import { seedIfNeeded } from './data/hooks'
 import Dashboard from './pages/Dashboard'
 import Transactions from './pages/Transactions'
@@ -56,14 +57,12 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
-      <AnimatePresence>
-        {overlay && (
-          <Routes location={frozen.current} key="overlay">
-            <Route path="novo" element={<TxForm />} />
-            <Route path="registros/:id" element={<TxForm />} />
-          </Routes>
-        )}
-      </AnimatePresence>
+      <Overlay open={overlay}>
+        <Routes location={frozen.current}>
+          <Route path="novo" element={<TxForm />} />
+          <Route path="registros/:id" element={<TxForm />} />
+        </Routes>
+      </Overlay>
     </>
   )
 }

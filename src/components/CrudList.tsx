@@ -4,6 +4,7 @@ import { Plus } from 'lucide-react'
 import { Badge, ColorIconPicker } from './Icon'
 import PageHeader from './PageHeader'
 import Sheet from './Sheet'
+import Overlay from './Overlay'
 import { useToast } from './Toast'
 import { enter } from './motion'
 
@@ -56,7 +57,7 @@ export default function CrudList<T extends Item>(props: {
       </div>
       {confirm && props.noun === 'conta' && <p className="mt-2 text-xs text-muted">Excluir uma conta apaga também todos os registros dela.</p>}
 
-      <AnimatePresence>
+      <Overlay open={!!edit}>
         {edit && (
           <Sheet title={edit.id ? `Editar ${props.noun}` : `Nova ${props.noun}`} onClose={() => setEdit(null)}
             footer={<button type="submit" form="crud" className="btn btn-primary w-full">Salvar</button>}>
@@ -68,7 +69,7 @@ export default function CrudList<T extends Item>(props: {
             </form>
           </Sheet>
         )}
-      </AnimatePresence>
+      </Overlay>
     </div>
   )
 }
